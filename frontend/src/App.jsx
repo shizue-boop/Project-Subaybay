@@ -315,9 +315,31 @@ function Shell({ user, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState(null)
+  const [schoolLogoUrl, setSchoolLogoUrl] = useState('')
   const links = user.role === 'teacher' ? teacherLinks : adminLinks
   const routeStackKey = `subaybay:route-stack:${user.id || user.email || user.role}`
   const isDashboard = location.pathname === '/dashboard.php' || location.pathname === '/teacher_dashboard.php'
+  useEffect(() => {
+    let active = true
+    let objectUrl = ''
+    const loadSchoolLogo = async () => {
+      try {
+        const nextUrl = await apiFileObjectUrl('/settings/logo')
+        if (!active) { if (nextUrl) URL.revokeObjectURL(nextUrl); return }
+        if (objectUrl) URL.revokeObjectURL(objectUrl)
+        objectUrl = nextUrl || ''
+        setSchoolLogoUrl(objectUrl)
+      } catch { if (active) setSchoolLogoUrl('') }
+    }
+    const refreshSchoolLogo = () => { void loadSchoolLogo() }
+    void loadSchoolLogo()
+    window.addEventListener('subaybay:settings-updated', refreshSchoolLogo)
+    return () => {
+      active = false
+      window.removeEventListener('subaybay:settings-updated', refreshSchoolLogo)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [user.id])
   function goBack() {
     let routeStack = []
     try {
@@ -363,7 +385,7 @@ function Shell({ user, children }) {
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [menuOpen])
-  return <div className="app-container"><aside id="primary-navigation" className={`sidebar${menuOpen ? ' active' : ''}`}><div className="sidebar-header"><div className="logo-icon"><i className="fa-solid fa-book-open-reader" /></div><div className="logo-text"><h1>Project<br />Subaybay</h1><span>Reading Monitoring</span></div></div>
+  return <div className="app-container"><aside id="primary-navigation" className={`sidebar${menuOpen ? ' active' : ''}`}><div className="sidebar-header"><div className={`logo-icon${schoolLogoUrl ? ' has-school-logo' : ''}`}>{schoolLogoUrl ? <img src={schoolLogoUrl} alt="School logo" /> : <i className="fa-solid fa-book-open-reader" />}</div><div className="logo-text"><h1>Project<br />Subaybay</h1><span>Reading Monitoring</span></div></div>
     <div className="sidebar-menu"><p className="menu-label">MAIN MENU</p><ul>{links.map(([path, label, icon]) => <li key={path} className={location.pathname.endsWith(path) ? 'active' : ''}><Link to={`/${path}`} onClick={() => setMenuOpen(false)}><i className={`fa-solid ${icon}`} /><span>{label}</span></Link></li>)}</ul></div>
     <div className="sidebar-footer"><div className="user-profile"><UserAvatar user={user} className="avatar" /><div className="user-info"><span className="user-name">{user.full_name}</span><span className="user-role">{user.role === 'coordinator' ? 'Reading Coordinator' : user.role === 'principal' ? 'Principal' : user.section || 'Teacher'}</span></div></div><Link to="/profile.php" className="logout-btn"><i className="fa-solid fa-user-gear" /><span>My Profile</span></Link><button type="button" className="logout-btn" id="logoutBtn" onClick={logout}><i className="fa-solid fa-arrow-right-from-bracket" /><span>Log Out</span></button></div>
   </aside>{menuOpen && <button type="button" className="sidebar-overlay active" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />}<main className="main-content"><header className="top-header"><button type="button" className="hamburger-menu" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}><i className={`fa-solid ${menuOpen ? 'fa-xmark' : 'fa-bars'}`} /></button>{!isDashboard && <button type="button" className="header-back" onClick={goBack}><i className="fa-solid fa-arrow-left" aria-hidden="true" /><span>Back</span></button>}<div className="header-actions"><div className="notification-wrap"><button type="button" className="btn-icon notification-button" title="Recent pupil updates" aria-label="Recent pupil updates" aria-expanded={notificationsOpen} onClick={toggleNotifications}><i className="fa-solid fa-bell" />{notifications?.length > 0 && <span className="notification-count">{notifications.length}</span>}</button>{notificationsOpen && <div className="notification-panel"><strong>Recent pupil updates</strong>{notifications === null ? <p>Loading updates…</p> : notifications.length ? notifications.map((item) => <Link key={item.id} to={`/pupil_profile.php?id=${item.student_id}`} onClick={() => setNotificationsOpen(false)}><b>{item.full_name}</b><span>{item.current_profile || item.trend || 'Reading progress updated'}</span><small>{item.update_date}</small></Link>) : <p>No recent pupil updates.</p>}</div>}</div><Link to="/profile.php" className="user-avatar-link"><UserAvatar user={user} className="user-avatar-small" /></Link></div></header><div className="page-content">{children}</div></main></div>
@@ -1193,15 +1215,46 @@ function ProfilePage() {
 }
 
 function SettingsPage({ user }) {
-  const keys = ['school_name', 'school_id', 'school_address', 'school_contact', 'school_email', 'school_logo', 'school_year', 'program_name', 'grade_levels_covered', 'assessment_information']
-  const labels = ['School Name', 'School ID', 'School Address', 'School Contact', 'School Email', 'School Logo', 'School Year', 'Program Name', 'Grade Levels Covered', 'Assessment Information']
-  const isAdmin = user.role === 'coordinator'
-  const [settings, setSettings] = useState(null); const [error, setError] = useToastValue('error'); const [message, setMessage] = useToastValue('success')
+  const schoolFields = [['school_name', 'School Name'], ['school_id', 'School ID'], ['school_contact', 'School Contact Number'], ['school_email', 'School Email']]
+  const programFields = [['school_year', 'School Year'], ['program_name', 'Program Name']]
+  const isAdmin = ['principal', 'coordinator'].includes(user.role)
+  const [settings, setSettings] = useState(null); const [logoUrl, setLogoUrl] = useState(''); const [uploadingLogo, setUploadingLogo] = useState(false); const fileInput = useRef(null); const [error, setError] = useToastValue('error'); const [message, setMessage] = useToastValue('success')
   async function load() { setSettings((await api('/settings')).settings || {}) }
   useEffect(() => { load().catch((failure) => setError(failure.message)) }, [])
+  useEffect(() => {
+    let active = true
+    let currentUrl = ''
+    apiFileObjectUrl('/settings/logo').then((url) => { if (active) { currentUrl = url || ''; setLogoUrl(currentUrl) } else if (url) URL.revokeObjectURL(url) }).catch(() => {})
+    return () => { active = false; if (currentUrl) URL.revokeObjectURL(currentUrl) }
+  }, [])
   async function save(event) { event.preventDefault(); const form = Object.fromEntries(new FormData(event.currentTarget)); try { const result = await api('/settings', { method: 'PUT', body: form }); setMessage(result.message) } catch (failure) { setError(failure.message) } }
+  async function uploadLogo(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!/^image\/(jpeg|png|gif|webp)$/.test(file.type)) { setError('Choose a JPG, PNG, GIF, or WebP image.'); return }
+    if (file.size > 5 * 1024 * 1024) { setError('The logo must be 5 MB or smaller.'); return }
+    const form = new FormData(); form.append('school_logo', file); setUploadingLogo(true)
+    try {
+      const result = await api('/settings/logo', { method: 'POST', body: form })
+      const nextUrl = await apiFileObjectUrl(`/settings/logo?v=${Date.now()}`)
+      setLogoUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return nextUrl || '' })
+      window.dispatchEvent(new Event('subaybay:settings-updated'))
+      setMessage(result.message)
+    } catch (failure) { setError(failure.message) } finally { setUploadingLogo(false) }
+  }
+  async function removeLogo() {
+    const confirmed = await requestConfirmation({ title: 'Remove school logo?', message: 'Are you sure you want to remove the school logo?', confirmLabel: 'Remove Logo', tone: 'danger' })
+    if (!confirmed) return
+    try {
+      const result = await api('/settings/logo', { method: 'DELETE' })
+      setLogoUrl((previous) => { if (previous) URL.revokeObjectURL(previous); return '' })
+      window.dispatchEvent(new Event('subaybay:settings-updated'))
+      setMessage(result.message)
+    } catch (failure) { setError(failure.message) }
+  }
   if (!settings) return error ? null : <PageLoading label="Loading settings" />
-  return <><div className="page-title">Settings</div><div className="page-subtitle">School and reading program information</div><div className="settings-actions"><Link to="/profile.php" className="btn btn-primary"><i className="fa-solid fa-user-pen" /> Edit Profile</Link><Link to="/profile.php#change-password" className="btn btn-secondary"><i className="fa-solid fa-key" /> Change Password</Link></div><form onSubmit={save}><div className="card settings-section"><div className="card-header"><div><div className="card-title"><i className="fa-solid fa-school" /> School Information</div><div className="card-subtitle">Details shown across your reading monitoring records.</div></div>{!isAdmin && <span className="record-count">Administrator managed</span>}</div><div className="card-body"><div className="form-row">{keys.slice(0, 2).map((key, i) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{labels[i]}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div><div className="form-group"><label className="form-label" htmlFor="school_address">School Address</label><textarea className="form-textarea" id="school_address" name="school_address" rows="2" defaultValue={settings.school_address || ''} disabled={!isAdmin} /></div><div className="form-row">{keys.slice(3, 6).map((key) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{labels[keys.indexOf(key)]}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div></div></div><div className="card settings-section"><div className="card-header"><div><div className="card-title"><i className="fa-solid fa-book-open" /> Reading Program Settings</div><div className="card-subtitle">Define the active school year and assessment coverage.</div></div>{!isAdmin && <span className="record-count">Administrator managed</span>}</div><div className="card-body"><div className="form-row">{keys.slice(6, 8).map((key) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{labels[keys.indexOf(key)]}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div><div className="form-group"><label className="form-label" htmlFor="grade_levels_covered">Grade Levels Covered</label><input className="form-input" id="grade_levels_covered" name="grade_levels_covered" defaultValue={settings.grade_levels_covered || ''} disabled={!isAdmin} /></div><div className="form-group"><label className="form-label" htmlFor="assessment_information">Assessment Information</label><textarea className="form-textarea" id="assessment_information" name="assessment_information" rows="3" defaultValue={settings.assessment_information || ''} disabled={!isAdmin} /></div></div>{isAdmin && <div className="card-footer"><button className="btn btn-primary"><i className="fa-solid fa-floppy-disk" /> Save Settings</button></div>}</div></form></>
+  return <><div className="page-title">Settings</div><div className="page-subtitle">School and reading program information</div><div className="settings-actions"><Link to="/profile.php" className="btn btn-primary"><i className="fa-solid fa-user-pen" /> Edit Profile</Link><Link to="/profile.php#change-password" className="btn btn-secondary"><i className="fa-solid fa-key" /> Change Password</Link></div><form onSubmit={save}><div className="card settings-section"><div className="card-header"><div><div className="card-title"><i className="fa-solid fa-school" /> School Information</div><div className="card-subtitle">Details shown across your reading monitoring records.</div></div>{!isAdmin && <span className="record-count">Administrator managed</span>}</div><div className="card-body"><div className="form-row">{schoolFields.slice(0, 2).map(([key, label]) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{label}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div><div className="form-group"><label className="form-label" htmlFor="school_address">School Address</label><textarea className="form-textarea" id="school_address" name="school_address" rows="2" defaultValue={settings.school_address || ''} disabled={!isAdmin} /></div><div className="form-row">{schoolFields.slice(2).map(([key, label]) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{label}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div></div></div><div className="card settings-section school-logo-settings"><div className="card-header"><div><div className="card-title"><i className="fa-solid fa-image" /> School Logo</div><div className="card-subtitle">This logo appears in the website sidebar.</div></div></div><div className="card-body school-logo-body"><div className="school-logo-preview">{logoUrl ? <img src={logoUrl} alt="Current school logo" /> : <i className="fa-solid fa-book-open-reader" aria-hidden="true" />}</div><div className="school-logo-controls"><p>PNG, JPG, GIF, or WebP · Maximum 5 MB</p>{isAdmin ? <div className="school-logo-buttons"><input ref={fileInput} className="visually-hidden" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={uploadLogo} /><button type="button" className="btn btn-primary" disabled={uploadingLogo} onClick={() => fileInput.current?.click()}><i className={`fa-solid ${uploadingLogo ? 'fa-spinner fa-spin' : 'fa-upload'}`} /> {uploadingLogo ? 'Uploading...' : logoUrl ? 'Change Logo' : 'Upload Logo'}</button>{logoUrl && <button type="button" className="btn btn-danger" onClick={removeLogo}><i className="fa-solid fa-trash" /> Remove Logo</button>}</div> : <span className="form-help">Only the Principal or Reading Coordinator can change the logo.</span>}</div></div></div><div className="card settings-section"><div className="card-header"><div><div className="card-title"><i className="fa-solid fa-book-open" /> Reading Program Settings</div><div className="card-subtitle">Define the active school year and assessment coverage.</div></div>{!isAdmin && <span className="record-count">Administrator managed</span>}</div><div className="card-body"><div className="form-row">{programFields.map(([key, label]) => <div className="form-group" key={key}><label className="form-label" htmlFor={key}>{label}</label><input className="form-input" id={key} name={key} defaultValue={settings[key] || ''} disabled={!isAdmin} /></div>)}</div><div className="form-group"><label className="form-label" htmlFor="grade_levels_covered">Grade Levels Covered</label><input className="form-input" id="grade_levels_covered" name="grade_levels_covered" defaultValue={settings.grade_levels_covered || ''} disabled={!isAdmin} /></div><div className="form-group"><label className="form-label" htmlFor="assessment_information">Assessment Information</label><textarea className="form-textarea" id="assessment_information" name="assessment_information" rows="3" defaultValue={settings.assessment_information || ''} disabled={!isAdmin} /></div></div>{isAdmin && <div className="card-footer"><button className="btn btn-primary"><i className="fa-solid fa-floppy-disk" /> Save Settings</button></div>}</div></form></>
 }
 
 function MaterialDetail() {
