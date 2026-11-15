@@ -492,15 +492,18 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .sidebar-header { min-height: 84px; padding: 18px 20px; border-bottom-color: rgba(255,255,255,.07); }
 .sidebar-header .logo-icon.has-school-logo { overflow: hidden; background: #fff; }
 .sidebar-header .logo-icon.has-school-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.school-logo-body { display: flex; align-items: center; gap: 20px; }
-.school-logo-preview { display: grid; flex: 0 0 96px; width: 96px; height: 96px; place-items: center; overflow: hidden; border: 1px solid #e1e8f1; border-radius: 14px; color: #fff; background: #285be8; font-size: 34px; }
+.school-logo-body { display: flex; align-items: center; gap: 24px; padding: 22px 28px; }
+.school-logo-preview { display: grid; flex: 0 0 104px; width: 104px; height: 104px; place-items: center; overflow: hidden; border: 1px solid #dce5f0; border-radius: 16px; color: #fff; background: #285be8; font-size: 34px; box-shadow: 0 2px 8px rgba(21,39,67,.06); }
 .school-logo-preview img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.school-logo-controls { min-width: 0; }
-.school-logo-controls > p { margin: 0 0 12px; color: #718097; }
-.school-logo-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.school-logo-buttons .btn { min-height: 42px; }
+.school-logo-controls { flex: 1; min-width: 0; }
+.school-logo-controls > p { margin: 0 0 14px; color: #718097; font-size: 13px; }
+.school-logo-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.school-logo-buttons .btn { min-height: 44px; white-space: nowrap; }
+.school-logo-file-input { flex: 0 1 360px; width: min(100%, 360px); min-width: 240px; min-height: 44px; padding: 5px 8px; border: 1px solid #dce5f0; border-radius: 10px; color: #3d4b61; background: #f8faff; font: inherit; }
+.school-logo-file-input::file-selector-button { min-height: 32px; margin-right: 10px; padding: 0 14px; border: 0; border-radius: 7px; color: #fff; background: #285be8; font: inherit; font-weight: 600; cursor: pointer; }
+.school-logo-file-input::file-selector-button:hover { background: #1e4fd3; }
 .school-logo-settings .form-help { color: #718097; }
-@media (max-width: 560px) { .school-logo-body { align-items: flex-start; flex-direction: column; } .school-logo-buttons { width: 100%; } .school-logo-buttons .btn { flex: 1 1 auto; } }
+@media (max-width: 700px) { .school-logo-body { align-items: flex-start; flex-direction: column; padding: 20px; } .school-logo-buttons { width: 100%; } .school-logo-file-input { flex: 1 1 100%; width: 100%; min-width: 0; } .school-logo-buttons .btn { flex: 1 1 auto; } }
 .sidebar-menu { padding: 20px 12px; }
 .sidebar-menu li { margin-bottom: 4px; }
 .sidebar-menu li a { min-height: 42px; border-radius: 9px; transition: color .16s ease, background .16s ease; }
