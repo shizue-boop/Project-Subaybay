@@ -490,11 +490,11 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .app-container { background: #f4f7fb; }
 .sidebar { background: linear-gradient(180deg, #0d1729 0%, #0a1221 100%); box-shadow: 5px 0 24px rgba(11, 20, 37, .08); }
 .sidebar-header { min-height: 84px; padding: 18px 20px; border-bottom-color: rgba(255,255,255,.07); }
-.sidebar-header .logo-icon.has-school-logo { overflow: hidden; background: #fff; }
+.sidebar-header .logo-icon.has-school-logo { overflow: hidden; background: #0a1221; }
 .sidebar-header .logo-icon.has-school-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .school-logo-body { display: flex; align-items: center; gap: 24px; padding: 22px 28px; }
-.school-logo-preview { display: grid; flex: 0 0 104px; width: 104px; height: 104px; place-items: center; overflow: hidden; border: 1px solid #dce5f0; border-radius: 16px; color: #fff; background: #285be8; font-size: 34px; box-shadow: 0 2px 8px rgba(21,39,67,.06); }
-.school-logo-preview img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.school-logo-preview { display: grid; flex: 0 0 104px; width: 104px; height: 104px; place-items: center; overflow: hidden; border: 1px solid #26364d; border-radius: 16px; color: #fff; background: #0a1221; font-size: 34px; box-shadow: 0 2px 8px rgba(21,39,67,.12); }
+.school-logo-preview img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
 .school-logo-controls { flex: 1; min-width: 0; }
 .school-logo-controls > p { margin: 0 0 14px; color: #718097; font-size: 13px; }
 .school-logo-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
