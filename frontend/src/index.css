@@ -4,6 +4,8 @@
 .registration-aside { width: 42%; min-height: 100vh; box-sizing: border-box; padding: 40px 48px 30px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; background: radial-gradient(120% 140% at 0 0, #0e1a33 0%, #0b1220 55%, #070c17 100%); }
 .registration-brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .registration-brand-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: #2f6fed; font-size: 20px; }
+.registration-brand-icon.has-school-logo { overflow: hidden; background: #0a1221; }
+.registration-brand-icon.has-school-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .registration-brand b,.registration-brand small { display: block; }
 .registration-brand b { font-size: 17px; }
 .registration-brand small { margin-top: 3px; color: #8bb8ff; font-size: 13px; }

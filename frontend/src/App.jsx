@@ -85,6 +85,21 @@ const teacherLinks = [
   ['reports.php', 'Reports', 'fa-file-lines'], ['settings.php', 'Settings', 'fa-gear'],
 ]
 
+function PublicBrandIcon() {
+  const [logoUrl, setLogoUrl] = useState('')
+  useEffect(() => {
+    let active = true
+    let objectUrl = ''
+    apiFileObjectUrl('/public/school-logo').then((url) => {
+      if (!active) { if (url) URL.revokeObjectURL(url); return }
+      objectUrl = url || ''
+      setLogoUrl(objectUrl)
+    }).catch(() => {})
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [])
+  return <span className={`registration-brand-icon${logoUrl ? ' has-school-logo' : ''}`}>{logoUrl ? <img src={logoUrl} alt="School logo" /> : <i className="fa-solid fa-book-open-reader" />}</span>
+}
+
 function Login() {
   const navigate = useNavigate()
   const [error, setError] = useToastValue('error')
@@ -107,7 +122,7 @@ function Login() {
   }
   return <div className="registration-page login-registration-page">
     <aside className="registration-aside">
-      <Link to="/index.php" className="registration-brand"><span className="registration-brand-icon"><i className="fa-solid fa-book-open-reader" /></span><span><b>Project Subaybay</b><small>Reading Progress Monitoring System</small></span></Link>
+      <Link to="/index.php" className="registration-brand"><PublicBrandIcon /><span><b>Project Subaybay</b><small>Reading Progress Monitoring System</small></span></Link>
       <div className="registration-aside-copy"><h1>Lahat ng bata, makababasa.</h1><p>Track reading progress and support every pupil's path to reading.</p><div className="registration-aside-stat"><i className="fa-solid fa-book-open" /><span>Reading progress monitoring<br /><b>Cabilang Baybay Elementary School</b></span></div></div>
       <small className="registration-copyright">© 2025 Project Subaybay — Cabilang Baybay Elementary School</small>
     </aside>
@@ -152,7 +167,7 @@ function Registration() {
     catch (failure) { setError(failure.message || Object.values(failure.errors || {}).flat().join(' ')) }
   }
   const principalSetup = !registrationStatus?.principal_exists
-  return <div className="registration-page"><aside className="registration-aside"><Link to="/index.php" className="registration-brand"><span className="registration-brand-icon"><i className="fa-solid fa-book-open-reader" /></span><span><b>Project Subaybay</b><small>Reading Progress Monitoring System</small></span></Link><div className="registration-aside-copy"><h1>Lahat ng bata, makababasa.</h1><p>Track reading progress and support every pupil's path to reading.</p><div className="registration-aside-stat"><i className="fa-solid fa-book-open" /><span>Reading progress monitoring<br /><b>Cabilang Baybay Elementary School</b></span></div></div><small className="registration-copyright">? 2025 Project Subaybay ? Cabilang Baybay Elementary School</small></aside>
+  return <div className="registration-page"><aside className="registration-aside"><Link to="/index.php" className="registration-brand"><PublicBrandIcon /><span><b>Project Subaybay</b><small>Reading Progress Monitoring System</small></span></Link><div className="registration-aside-copy"><h1>Lahat ng bata, makababasa.</h1><p>Track reading progress and support every pupil's path to reading.</p><div className="registration-aside-stat"><i className="fa-solid fa-book-open" /><span>Reading progress monitoring<br /><b>Cabilang Baybay Elementary School</b></span></div></div><small className="registration-copyright">? 2025 Project Subaybay ? Cabilang Baybay Elementary School</small></aside>
     <main className="registration-main"><div className="registration-content">
       {success ? <div className="registration-card registration-success"><div className="success-mark"><i className="fa-solid fa-check" /></div><h2>{success.principal_setup ? 'Principal Account Ready' : 'Registration Submitted'}</h2><p>{success.principal_setup ? 'The initial Principal account is active. Sign in, then use User Management to create staff accounts and assign their roles.' : 'Your account request is submitted. The Principal will assign your role and activate your account.'}</p><section><b>ACCOUNT DETAILS</b>{Object.entries(success.details || {}).map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</section><Link className="btn-login" to="/index.php">{success.principal_setup ? 'Go to Sign In' : 'Return to Sign In'}</Link></div> : registrationStatus === null ? <div className="registration-card"><div className="page-loading" role="status" aria-label="Checking registration availability"><div className="spinner" aria-hidden="true" /></div></div> : registrationStatus.unavailable ? <div className="registration-card"><p className="registration-kicker">Cabilang Baybay Elementary School</p><h2>Registration is temporarily unavailable</h2><p className="login-registration-subtitle">We could not check the account setup. Please try again shortly.</p><button type="button" className="btn-login" onClick={() => { setRegistrationStatus(null); api('/auth/registration-status').then(setRegistrationStatus).catch(() => setRegistrationStatus({ unavailable: true })) }}>Try Again</button></div> : <form className="registration-card" onSubmit={submit}>
         {step > 0 && <button type="button" className="registration-back" onClick={() => { setError(''); setStep((current) => current - 1) }}><i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to {step === 2 ? 'Account Details' : 'Personal Info'}</button>}
