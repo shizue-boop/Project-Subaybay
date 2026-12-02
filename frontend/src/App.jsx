@@ -329,8 +329,11 @@ function Shell({ user, children }) {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [notifications, setNotifications] = useState(null)
+  const [notifications, setNotifications] = useState([])
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
   const [schoolLogoUrl, setSchoolLogoUrl] = useState('')
+  const notificationReadKey = `subaybay_notification_read_${user.id}`
+  const notificationsOpenRef = useRef(notificationsOpen)
   const links = user.role === 'teacher' ? teacherLinks : adminLinks
   const routeStackKey = `subaybay:route-stack:${user.id || user.email || user.role}`
   const isDashboard = location.pathname === '/dashboard.php' || location.pathname === '/teacher_dashboard.php'
@@ -355,6 +358,48 @@ function Shell({ user, children }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [user.id])
+  useEffect(() => { notificationsOpenRef.current = notificationsOpen }, [notificationsOpen])
+  useEffect(() => {
+    let active = true
+    let initialized = false
+    let polling = false
+    let cursor = 0
+    async function pollNotifications() {
+      if (!getToken() || polling) return
+      polling = true
+      const storedReadId = localStorage.getItem(notificationReadKey)
+      const readAfterId = Number(storedReadId || 0)
+      try {
+        const path = initialized
+          ? `/notifications?after_id=${cursor}&read_after_id=${readAfterId}&refresh=${Date.now()}`
+          : `/notifications?recent=1&read_after_id=${readAfterId}&refresh=${Date.now()}`
+        const response = await api(path)
+        if (!active) return
+        const incoming = response.data || []
+        const latestId = Math.max(Number(response.latest_id) || 0, ...incoming.map((item) => Number(item.id) || 0))
+        cursor = Math.max(cursor, latestId)
+        if (!initialized && storedReadId === null) {
+          localStorage.setItem(notificationReadKey, String(latestId))
+          setUnreadNotifications(0)
+        } else if (notificationsOpenRef.current) {
+          localStorage.setItem(notificationReadKey, String(latestId))
+          setUnreadNotifications(0)
+        } else {
+          setUnreadNotifications(Number(response.unread_count) || 0)
+        }
+        setNotifications((current) => {
+          const merged = new Map(current.map((item) => [String(item.id), item]))
+          for (const item of incoming) merged.set(String(item.id), item)
+          return [...merged.values()].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 50)
+        })
+        initialized = true
+      } catch { /* Retry on the next poll. */ }
+      finally { polling = false }
+    }
+    void pollNotifications()
+    const interval = window.setInterval(pollNotifications, 3000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [notificationReadKey])
   function goBack() {
     let routeStack = []
     try {
@@ -378,10 +423,18 @@ function Shell({ user, children }) {
   async function logout() { try { await api('/auth/logout', { method: 'POST' }) } catch {} clearToken(); window.dispatchEvent(new Event('subaybay:auth-changed')); navigate('/index.php') }
   async function toggleNotifications() {
     const opening = !notificationsOpen
+    notificationsOpenRef.current = opening
     setNotificationsOpen(opening)
     if (opening) {
-      try { const dashboard = await api(`/dashboard?notification_refresh=${Date.now()}`); setNotifications(dashboard.recent_progress || []) }
-      catch { setNotifications([]) }
+      try {
+        const readAfterId = Number(localStorage.getItem(notificationReadKey) || 0)
+        const response = await api(`/notifications?recent=1&read_after_id=${readAfterId}&refresh=${Date.now()}`)
+        const activity = response.data || []
+        setNotifications(activity)
+        const latestId = Math.max(0, ...activity.map((item) => Number(item.id) || 0))
+        localStorage.setItem(notificationReadKey, String(latestId))
+        setUnreadNotifications(0)
+      } catch { setNotifications([]) }
     }
   }
   useEffect(() => {
@@ -403,7 +456,7 @@ function Shell({ user, children }) {
   return <div className="app-container"><aside id="primary-navigation" className={`sidebar${menuOpen ? ' active' : ''}`}><div className="sidebar-header"><div className={`logo-icon${schoolLogoUrl ? ' has-school-logo' : ''}`}>{schoolLogoUrl ? <img src={schoolLogoUrl} alt="School logo" /> : <i className="fa-solid fa-book-open-reader" />}</div><div className="logo-text"><h1>Project<br />Subaybay</h1><span>Reading Monitoring</span></div></div>
     <div className="sidebar-menu"><p className="menu-label">MAIN MENU</p><ul>{links.map(([path, label, icon]) => <li key={path} className={location.pathname.endsWith(path) ? 'active' : ''}><Link to={`/${path}`} onClick={() => setMenuOpen(false)}><i className={`fa-solid ${icon}`} /><span>{label}</span></Link></li>)}</ul></div>
     <div className="sidebar-footer"><div className="user-profile"><UserAvatar user={user} className="avatar" /><div className="user-info"><span className="user-name">{user.full_name}</span><span className="user-role">{user.role === 'coordinator' ? 'Reading Coordinator' : user.role === 'principal' ? 'Principal' : user.section || 'Teacher'}</span></div></div><Link to="/profile.php" className="logout-btn"><i className="fa-solid fa-user-gear" /><span>My Profile</span></Link><button type="button" className="logout-btn" id="logoutBtn" onClick={logout}><i className="fa-solid fa-arrow-right-from-bracket" /><span>Log Out</span></button></div>
-  </aside>{menuOpen && <button type="button" className="sidebar-overlay active" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />}<main className="main-content"><header className="top-header"><button type="button" className="hamburger-menu" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}><i className={`fa-solid ${menuOpen ? 'fa-xmark' : 'fa-bars'}`} /></button>{!isDashboard && <button type="button" className="header-back" onClick={goBack}><i className="fa-solid fa-arrow-left" aria-hidden="true" /><span>Back</span></button>}<div className="header-actions"><div className="notification-wrap"><button type="button" className="btn-icon notification-button" title="Recent pupil updates" aria-label="Recent pupil updates" aria-expanded={notificationsOpen} onClick={toggleNotifications}><i className="fa-solid fa-bell" />{notifications?.length > 0 && <span className="notification-count">{notifications.length}</span>}</button>{notificationsOpen && <div className="notification-panel"><strong>Recent pupil updates</strong>{notifications === null ? <p>Loading updates…</p> : notifications.length ? notifications.map((item) => <Link key={item.id} to={`/pupil_profile.php?id=${item.student_id}`} onClick={() => setNotificationsOpen(false)}><b>{item.full_name}</b><span>{item.current_profile || item.trend || 'Reading progress updated'}</span><small>{item.update_date}</small></Link>) : <p>No recent pupil updates.</p>}</div>}</div><Link to="/profile.php" className="user-avatar-link"><UserAvatar user={user} className="user-avatar-small" /></Link></div></header><div className="page-content">{children}</div></main></div>
+  </aside>{menuOpen && <button type="button" className="sidebar-overlay active" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)} />}<main className="main-content"><header className="top-header"><button type="button" className="hamburger-menu" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}><i className={`fa-solid ${menuOpen ? 'fa-xmark' : 'fa-bars'}`} /></button>{!isDashboard && <button type="button" className="header-back" onClick={goBack}><i className="fa-solid fa-arrow-left" aria-hidden="true" /><span>Back</span></button>}<div className="header-actions"><div className="notification-wrap"><button type="button" className="btn-icon notification-button" title="Recent pupil updates" aria-label="Recent pupil updates" aria-expanded={notificationsOpen} onClick={toggleNotifications}><i className="fa-solid fa-bell" />{unreadNotifications > 0 && <span className="notification-count">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}</button>{notificationsOpen && <div className="notification-panel"><strong>Recent system activity</strong>{notifications.length ? notifications.map((item) => <div className="notification-item" key={item.id}><span>{item.message}</span><small>{new Date(item.created_at).toLocaleString()}</small></div>) : <p>No system activity yet.</p>}</div>}</div><Link to="/profile.php" className="user-avatar-link"><UserAvatar user={user} className="user-avatar-small" /></Link></div></header><div className="page-content">{children}</div></main></div>
 }
 
 function PaginationControls({ pagination, onPageChange }) {
