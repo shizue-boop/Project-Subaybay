@@ -76,7 +76,7 @@ const adminLinks = [
   ['dashboard.php', 'Dashboard', 'fa-gauge-high'], ['students.php', 'Pupils', 'fa-graduation-cap'],
   ['endorsements.php', 'Endorsement & Approval', 'fa-file-signature'], ['remedial_sessions.php', 'Remedial Monitoring', 'fa-hand-holding-heart'],
   ['remedial_attendance.php', 'Attendance', 'fa-calendar-check'], ['learning_materials.php', 'Learning Materials', 'fa-book'],
-  ['reports.php', 'Reports', 'fa-file-lines'], ['teacher_accounts.php', 'User Management', 'fa-user-tie'], ['settings.php', 'Settings', 'fa-gear'],
+  ['reports.php', 'Reports', 'fa-file-lines'], ['audit_log.php', 'Audit Log', 'fa-clipboard-list'], ['teacher_accounts.php', 'User Management', 'fa-user-tie'], ['settings.php', 'Settings', 'fa-gear'],
 ]
 const teacherLinks = [
   ['teacher_dashboard.php', 'Dashboard', 'fa-gauge-high'], ['my_students.php', 'Pupils', 'fa-users'],
@@ -803,6 +803,35 @@ function ReportsPage({ user }) {
   </section>
 }
 
+function AuditLogPage() {
+  const [result, setResult] = useState(null)
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useToastValue('error')
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    const params = new URLSearchParams({ page: String(page), per_page: '25' })
+    if (search.trim()) params.set('search', search.trim())
+    api(`/audit-log?${params}`).then((data) => {
+      if (active) { setResult(data); setError('') }
+    }).catch((failure) => { if (active) setError(failure.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [page, search])
+  const pagination = result?.pagination
+  return <>
+    <div className="page-title">Audit Log</div>
+    <div className="page-subtitle">Review system changes and the staff accounts that made them.</div>
+    <div className="search-filter-bar"><input className="search-input" aria-label="Search audit log" placeholder="Search staff, action, or endpoint..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></div>
+    <div className="card"><div className="card-header"><div className="card-title">System Activity</div><span className="record-count">{pagination?.total ?? 0} records</span></div><div className="card-body" style={{ padding: 0 }}><div className="table-responsive"><table className="data-table"><thead><tr><th>Date &amp; Time</th><th>Staff Member</th><th>Role</th><th>Activity</th><th>Endpoint</th></tr></thead><tbody>
+      {result?.data.map((entry) => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString()}</td><td>{entry.actor_name}</td><td>{entry.actor_role === 'coordinator' ? 'Reading Coordinator' : entry.actor_role === 'principal' ? 'Principal' : entry.actor_role}</td><td>{entry.action}</td><td><code>{entry.method} {entry.endpoint}</code></td></tr>)}
+      {!result?.data?.length && <tr><td colSpan="5" className="empty-state">{loading ? 'Loading audit log…' : error ? 'The audit log could not be loaded.' : 'No system activity has been recorded yet.'}</td></tr>}
+    </tbody></table></div>{pagination?.last_page > 1 && <PaginationControls pagination={pagination} onPageChange={setPage} />}</div></div>
+  </>
+}
+
 function splitStaffName(fullName = '') {
   const value = String(fullName).trim()
   if (!value) return { first_name: '', last_name: '', middle_initial: '' }
@@ -1434,6 +1463,7 @@ function AppRoutes() {
       ['/reports.php', 'reports'], ['/grade_categories.php', 'categories'], ['/schedule.php', 'schedule'],
     ].map(([path, kind]) => <Route key={path} path={path} element={<Protected>{(user) => <Shell user={user}>{kind === 'attendance' ? <AttendancePage user={user} /> : <FeaturePage kind={kind} user={user} />}</Shell>}</Protected>} />)}
     <Route path="/teacher_accounts.php" element={<Protected>{(user) => ['principal', 'coordinator'].includes(user.role) ? <Shell user={user}><UserManagementPage user={user} /></Shell> : <Navigate to="/dashboard.php" replace />}</Protected>} />
+    <Route path="/audit_log.php" element={<Protected>{(user) => ['principal', 'coordinator'].includes(user.role) ? <Shell user={user}><AuditLogPage /></Shell> : <Navigate to="/dashboard.php" replace />}</Protected>} />
     <Route path="/endorsement_detail.php" element={<Protected>{(user) => <Shell user={user}><EndorsementDetail /></Shell>}</Protected>} />
     <Route path="/settings.php" element={<Protected>{(user) => <Shell user={user}><SettingsPage user={user} /></Shell>}</Protected>} />
     <Route path="/material_detail.php" element={<Protected>{(user) => <Shell user={user}><MaterialDetail /></Shell>}</Protected>} />
