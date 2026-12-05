@@ -825,9 +825,9 @@ function AuditLogPage() {
     <div className="page-title">Audit Log</div>
     <div className="page-subtitle">Review system changes and the staff accounts that made them.</div>
     <div className="search-filter-bar"><input className="search-input" aria-label="Search audit log" placeholder="Search staff, action, or endpoint..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></div>
-    <div className="card"><div className="card-header"><div className="card-title">System Activity</div><span className="record-count">{pagination?.total ?? 0} records</span></div><div className="card-body" style={{ padding: 0 }}><div className="table-responsive"><table className="data-table"><thead><tr><th>Date &amp; Time</th><th>Staff Member</th><th>Role</th><th>Activity</th><th>Endpoint</th></tr></thead><tbody>
-      {result?.data.map((entry) => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString()}</td><td>{entry.actor_name}</td><td>{entry.actor_role === 'coordinator' ? 'Reading Coordinator' : entry.actor_role === 'principal' ? 'Principal' : entry.actor_role}</td><td>{entry.action}</td><td><code>{entry.method} {entry.endpoint}</code></td></tr>)}
-      {!result?.data?.length && <tr><td colSpan="5" className="empty-state">{loading ? 'Loading audit log…' : error ? 'The audit log could not be loaded.' : 'No system activity has been recorded yet.'}</td></tr>}
+    <div className="card"><div className="card-header"><div className="card-title">System Activity</div><span className="record-count">{pagination?.total ?? 0} records</span></div><div className="card-body" style={{ padding: 0 }}><div className="table-responsive"><table className="data-table"><thead><tr><th>Date &amp; Time</th><th>Activity</th></tr></thead><tbody>
+      {result?.data.map((entry) => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString()}</td><td>{entry.message}</td></tr>)}
+      {!result?.data?.length && <tr><td colSpan="2" className="empty-state">{loading ? 'Loading audit log…' : error ? `The audit log could not be loaded: ${error}` : 'No system activity has been recorded yet.'}</td></tr>}
     </tbody></table></div>{pagination?.last_page > 1 && <PaginationControls pagination={pagination} onPageChange={setPage} />}</div></div>
   </>
 }
