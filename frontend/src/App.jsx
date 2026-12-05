@@ -334,6 +334,7 @@ function Shell({ user, children }) {
   const [schoolLogoUrl, setSchoolLogoUrl] = useState('')
   const notificationReadKey = `subaybay_notification_read_${user.id}`
   const notificationsOpenRef = useRef(notificationsOpen)
+  const canViewSystemActivity = ['principal', 'coordinator'].includes(user.role)
   const links = user.role === 'teacher' ? teacherLinks : adminLinks
   const routeStackKey = `subaybay:route-stack:${user.id || user.email || user.role}`
   const isDashboard = location.pathname === '/dashboard.php' || location.pathname === '/teacher_dashboard.php'
@@ -365,7 +366,7 @@ function Shell({ user, children }) {
     let polling = false
     let cursor = 0
     async function pollNotifications() {
-      if (!getToken() || polling) return
+      if (!canViewSystemActivity || !getToken() || polling) return
       polling = true
       const storedReadId = localStorage.getItem(notificationReadKey)
       const readAfterId = Number(storedReadId || 0)
@@ -399,7 +400,7 @@ function Shell({ user, children }) {
     void pollNotifications()
     const interval = window.setInterval(pollNotifications, 3000)
     return () => { active = false; window.clearInterval(interval) }
-  }, [notificationReadKey])
+  }, [notificationReadKey, canViewSystemActivity])
   function goBack() {
     let routeStack = []
     try {
