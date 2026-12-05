@@ -806,6 +806,7 @@ function ReportsPage({ user }) {
 function AuditLogPage() {
   const [result, setResult] = useState(null)
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useToastValue('error')
@@ -814,20 +815,22 @@ function AuditLogPage() {
     setLoading(true)
     const params = new URLSearchParams({ page: String(page), per_page: '25' })
     if (search.trim()) params.set('search', search.trim())
+    if (category) params.set('category', category)
     api(`/audit-log?${params}`).then((data) => {
       if (active) { setResult(data); setError('') }
     }).catch((failure) => { if (active) setError(failure.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [page, search])
+  }, [page, search, category])
   const pagination = result?.pagination
+  const categories = ['Dashboard', 'Pupils', 'Endorsement & Approval', 'Remedial Monitoring', 'Attendance', 'Learning Materials', 'Reports', 'User Management', 'Settings', 'Other']
   return <>
     <div className="page-title">Audit Log</div>
-    <div className="page-subtitle">Review system changes and the staff accounts that made them.</div>
-    <div className="search-filter-bar"><input className="search-input" aria-label="Search audit log" placeholder="Search staff, action, or endpoint..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></div>
-    <div className="card"><div className="card-header"><div className="card-title">System Activity</div><span className="record-count">{pagination?.total ?? 0} records</span></div><div className="card-body" style={{ padding: 0 }}><div className="table-responsive"><table className="data-table"><thead><tr><th>Date &amp; Time</th><th>Activity</th></tr></thead><tbody>
-      {result?.data.map((entry) => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString()}</td><td>{entry.message}</td></tr>)}
-      {!result?.data?.length && <tr><td colSpan="2" className="empty-state">{loading ? 'Loading audit log…' : error ? `The audit log could not be loaded: ${error}` : 'No system activity has been recorded yet.'}</td></tr>}
+    <div className="page-subtitle">Review system activity grouped by the section where it occurred.</div>
+    <div className="search-filter-bar"><input className="search-input" aria-label="Search audit log" placeholder="Search activity..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /><select className="select-input" aria-label="Filter audit log by section" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1) }}><option value="">All Sections</option>{categories.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
+    <div className="card"><div className="card-header"><div className="card-title">{category || 'All System Activity'}</div><span className="record-count">{pagination?.total ?? 0} records</span></div><div className="card-body" style={{ padding: 0 }}><div className="table-responsive"><table className="data-table"><thead><tr><th>Section</th><th>Date &amp; Time</th><th>Activity</th></tr></thead><tbody>
+      {result?.data.map((entry) => <tr key={entry.id}><td><span className="badge-status badge-blue">{entry.category}</span></td><td>{new Date(entry.created_at).toLocaleString()}</td><td>{entry.message}</td></tr>)}
+      {!result?.data?.length && <tr><td colSpan="3" className="empty-state">{loading ? 'Loading audit log…' : error ? `The audit log could not be loaded: ${error}` : category ? `No activity recorded in ${category} yet.` : 'No system activity has been recorded yet.'}</td></tr>}
     </tbody></table></div>{pagination?.last_page > 1 && <PaginationControls pagination={pagination} onPageChange={setPage} />}</div></div>
   </>
 }
